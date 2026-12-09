@@ -1,68 +1,83 @@
-# ckanext-serverterminal
+# CKAN Server Terminal
 
-CKAN extension with server tools for system administrators (sysadmins). It adds
-a page at `/admin/server-terminal`, also shown as a tab in the admin panel, with
-these sections:
+Extensión de CKAN con herramientas de administración del servidor para usuarios
+sysadmin. Agrega la página `/admin/server-terminal`, también disponible como una
+pestaña del panel de administración.
 
-- **View logs**: shows the last lines of the server log files. Read only.
-- **CKAN commands**: runs subcommands of the `ckan` command line that are in an
-  allowlist (for example `search-index rebuild`).
-- **Services**: shows the status of supervisor programs and lets you restart
-  them. Only shown when configured.
-- **History**: last commands and restarts, with the user who ran them, the host
-  and the output.
 
-It is not a full terminal: nothing outside the allowlists can be run.
 
-## Requirements
+- **Logs**: muestra las últimas líneas de los archivos de log configurados. Es
+  de solo lectura.
+- **Comandos CKAN**: ejecuta subcomandos de `ckan` incluidos en una lista
+  permitida, por ejemplo `search-index rebuild`.
+- **Servicios**: muestra el estado de los programas de Supervisor y permite
+  reiniciarlos. La sección aparece solo si se configura.
+- **Historial**: guarda los últimos comandos y reinicios, junto con el usuario,
+  el host y la salida.
 
-- CKAN 2.10 or later. CI runs against CKAN 2.11 and 2.12.1.
-- For the **Services** section: [supervisor](http://supervisord.org/), with
-  `supervisorctl` usable by the user that runs CKAN.
+No es una terminal completa: solo se pueden ejecutar los comandos y servicios
+permitidos.
 
-## Installation
+## Requisitos
+
+- CKAN 2.10 o posterior. Las pruebas de integración continua se ejecutan con
+  CKAN 2.11 y 2.12.1.
+- Para usar **Servicios**, se necesita [Supervisor](http://supervisord.org/) y
+  el usuario que ejecuta CKAN debe poder usar `supervisorctl`.
+
+## Instalación
 
 ```bash
 pip install -e /path/to/ckanext-serverterminal
 ```
 
-Add `serverterminal` to `ckan.plugins` and restart CKAN:
+Agregar `serverterminal` a `ckan.plugins` y reiniciar CKAN:
 
 ```ini
 ckan.plugins = ... serverterminal
 ```
 
-## Configuration
+## Configuración
 
-All settings are optional.
+Todas las opciones son opcionales:
 
-| Setting | Default | Description |
-|---|---|---|
-| `ckanext.serverterminal.log_paths` | `/var/log/supervisor/*.log` | Log files that can be viewed: paths or glob patterns, separated by commas. |
-| `ckanext.serverterminal.ckan_commands` | CKAN core list (see below) | Allowed `ckan` subcommands, separated by commas. Setting it replaces the default list. |
-| `ckanext.serverterminal.services` | (empty) | Supervisor programs that can be restarted, separated by spaces. Empty hides the Services section. |
-| `ckanext.serverterminal.command_timeout` | `1800` | Time limit for each run, in seconds. |
-| `ckanext.serverterminal.runs_dir` | `<ckan.storage_path>/serverterminal/runs` | Folder where each run (command, output, result) is stored. |
-| `ckanext.serverterminal.supervisor_config` | `/etc/supervisor/supervisord.conf` | Config file passed to `supervisorctl`. |
+- `ckanext.serverterminal.log_paths` (`/var/log/supervisor/*.log`): archivos
+  de log que se pueden consultar. Acepta rutas o patrones glob separados por
+  comas.
+- `ckanext.serverterminal.ckan_commands` (lista de comandos de CKAN core):
+  subcomandos de `ckan` permitidos, separados por comas. Al definir esta opción
+  se reemplaza la lista predeterminada.
+- `ckanext.serverterminal.services` (vacío): programas de Supervisor que se
+  pueden reiniciar, separados por espacios. Si queda vacío, no se muestra la
+  sección **Servicios**.
+- `ckanext.serverterminal.command_timeout` (`1800`): límite de tiempo de cada
+  ejecución, en segundos.
+- `ckanext.serverterminal.runs_dir`
+  (`<ckan.storage_path>/serverterminal/runs`): directorio donde se guardan el
+  comando, la salida y el resultado de cada ejecución.
+- `ckanext.serverterminal.supervisor_config`
+  (`/etc/supervisor/supervisord.conf`): archivo de configuración que se pasa a
+  `supervisorctl`.
 
-### Allowed CKAN commands
+### Comandos CKAN permitidos
 
-Each entry allows that subcommand with any argument or option: `jobs list`
-allows `jobs list default`. The start of an allowed entry followed by `--help`
-is also allowed (`jobs --help`).
+Cada entrada permite ejecutar ese subcomando con cualquier argumento u opción.
+Por ejemplo, permitir `jobs list` también permite `jobs list default`. También
+se permite agregar `--help` al comienzo de una entrada permitida (`jobs
+--help`).
 
-The default list only has maintenance and read-only subcommands of CKAN core,
-so it works in any instance:
+La lista predeterminada contiene solo comandos de mantenimiento y de consulta
+de CKAN core, por lo que funciona en cualquier instancia:
 
-```
+```text
 search-index check, search-index list-orphans, search-index list-unindexed,
 search-index clear-orphans, search-index rebuild, search-index show,
 jobs list, jobs show, jobs cancel, jobs test,
 sysadmin list, db version, plugin-info
 ```
 
-Commands of other extensions are not allowed unless you add them. For example,
-for an instance with XLoader and tracking:
+Los comandos de otras extensiones no se permiten hasta agregarlos. Por ejemplo,
+para una instancia con XLoader y tracking:
 
 ```ini
 ckanext.serverterminal.ckan_commands =
@@ -71,78 +86,84 @@ ckanext.serverterminal.ckan_commands =
     xloader status, xloader submit, tracking update
 ```
 
-Before adding an entry, check its options (`ckan <subcommand> --help`) and make
-sure it does not give a sysadmin more power than the web interface already does.
-Never add commands that:
+Antes de agregar un comando, revisar sus opciones con `ckan <subcommand>
+--help` y verificar que no otorgue más permisos que los disponibles desde la
+interfaz web. No agregar comandos que:
 
-- run code: `shell`
-- edit the configuration: `config-tool`
-- write files: `generate`, `sass`, `asset`, `translation`
-- drop data in bulk: `db clean`, `db downgrade`, `search-index clear`, `db pending-migrations` (has `--apply`)
-- never end: `jobs worker`, `run`
+- ejecuten código: `shell`;
+- modifiquen la configuración: `config-tool`;
+- escriban archivos: `generate`, `sass`, `asset`, `translation`;
+- eliminen datos en bloque: `db clean`, `db downgrade`, `search-index clear` o
+  `db pending-migrations` (incluye `--apply`);
+- no terminen: `jobs worker`, `run`.
 
-### Services
+### Servicios
 
-Program names depend on each deployment. Example for a deployment with
-supervisor programs called `ckan`, `ckan-worker` and `yacron`:
+Los nombres de los programas dependen de cada instalación. Por ejemplo, si
+Supervisor tiene los programas `ckan`, `ckan-worker` y `yacron`:
 
 ```ini
 ckanext.serverterminal.services = ckan ckan-worker yacron
 ```
 
-Restarting the program that runs the CKAN web server makes the portal
-unavailable for a few seconds. The restart still completes and is recorded in
-the history.
+Al reiniciar el programa del servidor web de CKAN, el portal puede quedar
+inaccesible durante unos segundos. El reinicio termina y queda registrado en el
+historial.
 
-## Security
+## Seguridad
 
-- Only sysadmins can use the page; anybody else gets a 403.
-- Commands **never go through a shell**: they run as a list of arguments, so
-  `&&`, `;`, `|`, `>` or `$(...)` cannot chain other commands. They are also
-  rejected with a clear error message.
-- The program is always the `ckan` command of the running instance, with its
-  config file (`ckan -c <config>`). Users only type what goes after it and
-  cannot change the program or the config file.
-- Only allowlisted subcommands and services are run (see above).
-- One CKAN command at a time on each host, with a time limit.
-- Requests from the browser need the CKAN CSRF token. Requests authenticated
-  with an API token do not, as in CKAN core.
-- Every run is written to the CKAN log (with the user) and kept in the history
-  (last 50 runs).
-- Commands run as the same system user as CKAN. Run CKAN as a non root user.
-- Logs may contain sensitive data (errors, internal URLs). Only allow the log
-  files that sysadmins need.
+- Solo los usuarios sysadmin pueden acceder a la página; los demás reciben un
+  error 403.
+- Los comandos **nunca se ejecutan mediante un shell**: se pasan como una lista
+  de argumentos. Por eso, `&&`, `;`, `|`, `>` y `$(...)` no pueden encadenar
+  comandos y se rechazan con un mensaje claro.
+- Siempre se ejecuta el comando `ckan` de la instancia activa con su archivo de
+  configuración (`ckan -c <config>`). El usuario solo indica los argumentos y
+  no puede cambiar el programa ni el archivo de configuración.
+- Solo se ejecutan los subcomandos y servicios permitidos.
+- Se ejecuta un comando CKAN por vez en cada host y cada ejecución tiene un
+  límite de tiempo.
+- Las solicitudes del navegador necesitan el token CSRF de CKAN. Las solicitudes
+  autenticadas con un token de API no lo necesitan, igual que en CKAN core.
+- Cada ejecución se registra en el log de CKAN con el usuario y se conserva en
+  el historial (las últimas 50 ejecuciones).
+- Los comandos se ejecutan con el mismo usuario del sistema que ejecuta CKAN.
+  Se recomienda ejecutar CKAN con un usuario que no sea root.
+- Los logs pueden contener información sensible, como errores y URLs internas.
+  Configurar solo los archivos que necesitan consultar los sysadmin.
 
-## Several CKAN hosts
+## Varias instancias CKAN
 
-If CKAN runs on more than one host (several containers or servers behind a load
-balancer), each request may be answered by a different host. Logs, commands
-and services always belong to the host that answers the request; the page
-shows its name at the top and the history shows where each run happened.
+Si CKAN se ejecuta en varios hosts (por ejemplo, contenedores o servidores
+detrás de un balanceador), cada solicitud puede ser atendida por uno distinto.
+Los logs, comandos y servicios corresponden siempre al host que atendió la
+solicitud. La página muestra el nombre de ese host y el historial indica dónde
+se ejecutó cada tarea.
 
-- Set `ckanext.serverterminal.runs_dir` to a folder shared by all the hosts
-  (the default, inside `ckan.storage_path`, usually is) so the history and the
-  output of each run can be read from any of them.
-- The status of a run that is still in progress can only be checked on the host
-  that started it. From other hosts it is shown as "Unknown".
-- Restarting a service only restarts it on the host that answered.
+- Configurar `ckanext.serverterminal.runs_dir` en un directorio compartido entre
+  los hosts. El valor predeterminado, dentro de `ckan.storage_path`, suele ser
+  compartido. Así, todos pueden consultar el historial y la salida de cada
+  ejecución.
+- El estado de una ejecución en curso solo se puede consultar desde el host que
+  la inició. En los demás hosts aparece como **Unknown**.
+- Reiniciar un servicio solo lo reinicia en el host que atendió la solicitud.
 
-## How runs work
+## Ejecución de comandos
 
-Each run starts as a separate process
-(`python -m ckanext.serverterminal.runner <folder>`) and stores its command,
-output and exit code in its own folder. It keeps running if the CKAN web server
-is restarted.
+Cada ejecución inicia un proceso independiente
+(`python -m ckanext.serverterminal.runner <folder>`) y guarda su comando,
+salida y código de salida en un directorio propio. El proceso sigue activo si se
+reinicia el servidor web de CKAN.
 
-## Development
+## Desarrollo
 
-Tests run inside a CKAN development environment:
+Las pruebas se ejecutan dentro de un entorno de desarrollo de CKAN:
 
 ```bash
 pytest --ckan-ini=test.ini
 ```
 
-To update translations:
+Para actualizar las traducciones:
 
 ```bash
 python setup.py extract_messages
